@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Functional Symmetries, Latent Basin Geometry, and WS-TTA in Theta — Satwik Srimath</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #2563eb;
+      --danger: #dc2626;
+      --success: #059669;
+      --warn: #d97706;
+      --radius: 12px;
+      --maxw: 1020px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      line-height: 1.65;
+    }
+    .hero {
+      background: linear-gradient(180deg, #f1f5f9 0%, #ffffff 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 56px 20px 44px;
+      text-align: center;
+    }
+    .container { max-width: var(--maxw); margin: 0 auto; padding: 0 20px; }
+    h1 {
+      font-size: clamp(1.75rem, 3.4vw, 2.55rem);
+      line-height: 1.2;
+      margin: 0 auto 14px;
+      max-width: 900px;
+      letter-spacing: -0.02em;
+    }
+    .subtitle { font-size: 1.06rem; color: var(--muted); max-width: 780px; margin: 0 auto 20px; }
+    .meta { color: var(--muted); font-size: 0.96rem; margin-bottom: 24px; }
+    .btn-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px;
+      border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 0.92rem;
+      border: 1px solid var(--border); background: #fff; color: var(--text); transition: all 0.15s ease;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
+    .btn-primary { background: var(--text); color: #fff; border-color: var(--text); }
+    .btn-primary:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+    section { padding: 44px 0; border-bottom: 1px solid var(--border); }
+    section:last-of-type { border-bottom: none; }
+    h2 { font-size: 1.5rem; margin: 0 0 16px; letter-spacing: -0.015em; }
+    .tldr {
+      background: #eff6ff; border-left: 4px solid var(--accent); padding: 18px 22px;
+      border-radius: 0 var(--radius) var(--radius) 0; font-size: 1.01rem;
+    }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-top: 24px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; }
+    .metric { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 4px; }
+    .metric.red { color: var(--danger); }
+    .metric.green { color: var(--success); }
+    .metric.blue { color: var(--accent); }
+    .metric.amber { color: var(--warn); }
+    .card-label { font-size: 0.88rem; color: var(--muted); }
+    .figure-box {
+      background: #fff; border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 16px; margin: 22px 0; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    .figure-box img { width: 100%; height: auto; display: block; border-radius: 6px; }
+    .caption { font-size: 0.9rem; color: var(--muted); margin-top: 12px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .tab-btn {
+      padding: 7px 16px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-weight: 600; font-size: 0.88rem; cursor: pointer;
+    }
+    .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; background: #fff; border: 1px solid var(--border); }
+    th, td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--border); }
+    th:first-child, td:first-child { text-align: left; }
+    th { background: var(--surface); font-weight: 700; }
+    .best { font-weight: 800; color: var(--success); }
+    .bad { font-weight: 700; color: var(--danger); }
+    pre {
+      background: #0f172a; color: #e2e8f0; padding: 18px; border-radius: var(--radius);
+      overflow-x: auto; font-size: 0.86rem; line-height: 1.5; position: relative;
+    }
+    .copy-btn {
+      position: absolute; top: 10px; right: 10px; background: #1e293b; color: #e2e8f0;
+      border: 1px solid #334155; border-radius: 6px; padding: 4px 10px; font-size: 0.78rem; cursor: pointer;
+    }
+    footer { text-align: center; padding: 36px 20px; color: var(--muted); font-size: 0.88rem; background: var(--surface); border-top: 1px solid var(--border); }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="container">
+      <h1>Functional Symmetries, Latent Basin Geometry, and Test-Time Symmetry Averaging in Weight-Space Foundation Models</h1>
+      <p class="subtitle">
+        Probing Discrete Permutations, Continuous ReLU Scaling, Git Re-Basin Merging, and WS-TTA Across Theta-200M, Theta-1B, and Theta-3B
+      </p>
+      <div class="meta">
+        <strong>Satwik Srimath</strong> · Independent Researcher · December 2026
+      </div>
+      <div class="btn-row">
+        <a class="btn btn-primary" href="https://github.com/satwik-stp/theta-symmetry-merging/blob/main/paper/main.md">Paper (Markdown)</a>
+        <a class="btn" href="https://github.com/satwik-stp/theta-symmetry-merging/blob/main/paper/main.tex">LaTeX Source</a>
+        <a class="btn" href="https://github.com/satwik-stp/theta-symmetry-merging">Code &amp; Logs (GitHub)</a>
+        <a class="btn" href="https://github.com/weightspacelabs/theta">Weight Space Labs' Theta</a>
+        <a class="btn" href="#bibtex">BibTeX</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section>
+      <h2>Overview</h2>
+      <div class="tldr">
+        We audit exact functional symmetries and latent-space merging in <a href="https://weightspacelabs.ai/theta/">Weight Space Labs' <strong>Theta</strong></a> (200M, 1B, and 3B). We show that scaling does <em>not</em> make non-equivariant weight transformers permutation-equivariant (the non-equivariance share of MSE actually grows from <strong>34.2% &rarr; 39.5%</strong>), introduce <strong>Weight-Space Test-Time Symmetry Averaging (WS-TTA)</strong> to cancel that variance with zero data or gradients (<strong>9/9 monotonic wins</strong>, up to <strong>+7.62 pp</strong>), uncover a <strong>ReLU Scaling Paradox</strong> where <em>R</em><sup>2</sup> rises while accuracy drops &minus;51 pp, and prove that Theta's latent space does not quotient out permutation basins even at 3B scale.
+      </div>
+      <div class="cards">
+        <div class="card">
+          <div class="metric green">9 / 9 Wins</div>
+          <div class="card-label"><strong>WS-TTA (K=8)</strong> improves every (scale &times; task) setting with zero data &amp; zero gradients</div>
+        </div>
+        <div class="card">
+          <div class="metric blue">39.5%</div>
+          <div class="card-label"><strong>Non-equivariance MSE share</strong> on ViT-S at Theta-3B (grows from 34.2% at 200M)</div>
+        </div>
+        <div class="card">
+          <div class="metric red">&minus;50.8 pp</div>
+          <div class="card-label"><strong>ReLU Scaling Paradox</strong> at 1B C100 (accuracy collapses while <em>R</em><sup>2</sup> rises 0.807 &rarr; 0.887)</div>
+        </div>
+        <div class="card">
+          <div class="metric amber">+5.1 pp</div>
+          <div class="card-label"><strong>Hyperspherical SLERP</strong> beats linear latent LERP on all 3/3 independent C100 pairs</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tta">
+      <h2>1. Weight-Space Test-Time Symmetry Averaging (WS-TTA)</h2>
+      <p>
+        Averaging <em>K</em> inverse-permuted reconstructions <code>(1/K) &sum; &pi;<sub>k</sub><sup>&minus;1</sup>(D(E(&pi;<sub>k</sub>(W))))</code> cancels non-equivariance variance at exact <code>B<sup>2</sup> + V/K</code> rate with zero training data and zero backpropagation.
+      </p>
+      <div class="tabs">
+        <button class="tab-btn active" onclick="showTab('tta', this)">WS-TTA Scaling (200M–3B)</button>
+        <button class="tab-btn" onclick="showTab('relu', this)">ReLU Scaling Paradox</button>
+        <button class="tab-btn" onclick="showTab('basin', this)">Same-Function Basin Test (3B)</button>
+      </div>
+      <div class="table-wrap" id="data-table"></div>
+
+      <div class="figure-box">
+        <img src="figures/fig1_ws_tta_scaling.png" alt="WS-TTA zero-data accuracy gains across Theta 200M, 1B, and 3B" />
+        <div class="caption">
+          <strong>Figure 1: Monotonic WS-TTA gains across 9/9 settings.</strong> On Theta-200M ViT-S, <em>K</em>=8 gains +7.62 pp and matches Theta-1B's weight <em>R</em><sup>2</sup> (0.842). On Theta-3B, <em>K</em>=8 reaches 75.25% ViT-S (+1.99 pp, <em>R</em><sup>2</sup>=0.935) and 63.94% ResNet-18 C100 (+2.28 pp).
+        </div>
+      </div>
+
+      <div class="figure-box">
+        <img src="figures/fig2_bias_variance_law.png" alt="Exact B^2 + V/K fit and growing non-equivariance error fraction" />
+        <div class="caption">
+          <strong>Figure 2: Exact bias&ndash;variance decomposition.</strong> (a) Relative MSE fits <code>B<sup>2</sup> + V/K</code> to four decimal places across all three scales. (b) Non-equivariance accounts for a growing fraction of total MSE as Theta scales 15&times; (34.2% &rarr; 37.6% &rarr; 39.5% on ViT-S).
+        </div>
+      </div>
+    </section>
+
+    <section id="symmetry">
+      <h2>2. Discrete Permutations vs. Continuous ReLU Rescaling</h2>
+      <div class="figure-box">
+        <img src="figures/fig3_symmetry_asymmetry.png" alt="Discrete permutations vs continuous ReLU rescaling paradox" />
+        <div class="caption">
+          <strong>Figure 3: The ReLU Scaling Paradox.</strong> (a) Full discrete channel+residual permutations (stars) preserve ResNet-18 accuracy, whereas exact continuous ReLU rescalings (<code>max |&Delta;logits| &le; 6.7&times;10<sup>&minus;6</sup></code>) collapse accuracy by 35&ndash;51 pp across all scales. (b) On Theta-1B, global weight <em>R</em><sup>2</sup> climbs monotonically as accuracy collapses.
+        </div>
+      </div>
+    </section>
+
+    <section id="merging">
+      <h2>3. Latent Basin Geometry &amp; Hyperspherical Merging</h2>
+      <div class="figure-box">
+        <img src="figures/fig4_basin_and_merging.png" alt="Same-function cross-basin midpoint and independent model merging curves" />
+        <div class="caption">
+          <strong>Figure 4: Zero symmetry quotienting and hyperspherical merging.</strong> (a) Even at 3B parameters, unaligned latent midpoints between identical functions (<code>W<sub>0</sub></code> vs. <code>&pi;(W<sub>0</sub>)</code>) collapse to random chance; Git Re-Basin restores full decode accuracy. (b) On independent ResNet-18 C100 pairs, Git Re-Basin + hyperspherical SLERP beats linear latent LERP by +5.1 pp across 3/3 pairs.
+        </div>
+      </div>
+    </section>
+
+    <section id="bibtex">
+      <h2>Citations</h2>
+      <p>
+        Built on <strong>Theta</strong> and evaluation model zoos released by <a href="https://weightspacelabs.ai/theta/">Weight Space Labs</a> (<a href="https://github.com/weightspacelabs/theta">GitHub</a> · <a href="https://huggingface.co/collections/weightspacelabs/theta">Hugging Face</a>).
+      </p>
+      <pre><button class="copy-btn" onclick="copyText('bib-block')">Copy</button><code id="bib-block">@article{wsl2026theta,
+  author  = {Knyazev, Boris and Lutz, Urban and Falk, Damian and Jin, David and Asefaw, Aron and Meynent, L{\'e}o and Gr{\"a}vinghoff, Moritz and Ettling, Tobias and Tzevelekakis, Konstantinos and St{\"a}deli, Rico and Borth, Damian},
+  title   = {Theta: A Foundation Model of Neural Networks},
+  journal = {Weight Space Labs: Blog},
+  year    = {2026},
+  note    = {https://weightspacelabs.ai/theta/}
+}
+
+@misc{srimath2026thetasymmetry,
+  author = {Srimath, Satwik},
+  title  = {Functional Symmetries, Latent Basin Geometry, and Test-Time Symmetry Averaging in Weight-Space Foundation Models},
+  year   = {2026},
+  url    = {https://github.com/satwik-stp/theta-symmetry-merging}
+}</code></pre>
+    </section>
+  </main>
+
+  <footer>
+    Satwik Srimath · Built on <a href="https://github.com/weightspacelabs/theta">Weight Space Labs' Theta</a> · MIT License
+  </footer>
+
+  <script>
+    const TABLES = {
+      tta: {
+        headers: ["Backbone & Task", "K = 1", "K = 2", "K = 4", "K = 8", "Gain", "R² (K=1 → 8)"],
+        rows: [
+          ["Theta-200M · ViT-S (C10)", "36.07%", "38.97%", "41.88%", "<span class='best'>43.69%</span>", "<span class='best'>+7.62 pp</span>", "0.775 → 0.842"],
+          ["Theta-200M · ResNet-18 (C10)", "70.98%", "73.15%", "73.62%", "<span class='best'>74.22%</span>", "<span class='best'>+3.24 pp</span>", "0.741 → 0.768"],
+          ["Theta-200M · ResNet-18 (C100)", "56.65%", "57.65%", "58.74%", "<span class='best'>58.99%</span>", "<span class='best'>+2.34 pp</span>", "0.822 → 0.847"],
+          ["Theta-1B · ViT-S (C10)", "64.70%", "66.30%", "<span class='best'>67.49%</span>", "67.38%", "<span class='best'>+2.79 pp</span>", "0.845 → 0.895"],
+          ["Theta-1B · ResNet-18 (C10)", "86.59%", "87.20%", "87.39%", "<span class='best'>87.40%</span>", "<span class='best'>+0.81 pp</span>", "0.804 → 0.846"],
+          ["Theta-1B · ResNet-18 (C100)", "58.37%", "59.14%", "60.30%", "<span class='best'>60.61%</span>", "<span class='best'>+2.24 pp</span>", "0.807 → 0.860"],
+          ["Theta-3B · ViT-S (C10)", "73.26%", "73.96%", "74.95%", "<span class='best'>75.25%</span>", "<span class='best'>+1.99 pp</span>", "0.902 → 0.935"],
+          ["Theta-3B · ResNet-18 (C10)", "88.45%", "88.93%", "89.15%", "<span class='best'>89.26%</span>", "<span class='best'>+0.81 pp</span>", "0.811 → 0.847"],
+          ["Theta-3B · ResNet-18 (C100)", "61.66%", "62.63%", "63.67%", "<span class='best'>63.94%</span>", "<span class='best'>+2.28 pp</span>", "−0.750 → −0.079"]
+        ]
+      },
+      relu: {
+        headers: ["Backbone & Task", "Identity", "100% Full Perm", "ReLU σ=0.25", "ReLU σ=0.50", "ReLU σ=1.00", "R² (σ=0 → 1.0)"],
+        rows: [
+          ["Theta-200M · RN18-C10", "70.98%", "68.88%", "70.19%", "68.15%", "<span class='bad'>23.24%</span>", "0.741 → 0.715"],
+          ["Theta-200M · RN18-C100", "56.65%", "57.49%", "55.38%", "54.72%", "<span class='bad'>16.97%</span>", "0.822 → 0.821"],
+          ["Theta-1B · RN18-C10", "86.59%", "86.46%", "85.76%", "83.68%", "<span class='bad'>40.99%</span>", "0.804 → 0.857 ↑"],
+          ["Theta-1B · RN18-C100", "58.37%", "58.43%", "58.73%", "56.43%", "<span class='bad'>7.56%</span>", "0.807 → 0.887 ↑"],
+          ["Theta-3B · RN18-C10", "88.45%", "88.09%", "88.61%", "87.03%", "<span class='bad'>53.60%</span>", "0.811 → 0.894 ↑"],
+          ["Theta-3B · RN18-C100", "61.66%", "61.39%", "60.77%", "59.22%", "<span class='bad'>14.40%</span>", "−0.750 → 0.907 ↑"]
+        ]
+      },
+      basin: {
+        headers: ["Midpoint Method (W₀ vs. π(W₀), Theta-3B)", "ViT-S (C10)", "ResNet-18 (C10)", "ResNet-18 (C100)"],
+        rows: [
+          ["Unaligned Weight LERP", "13.1%", "19.5%", "5.9%"],
+          ["Unaligned Latent LERP", "<span class='bad'>11.1%</span>", "<span class='bad'>9.9%</span>", "<span class='bad'>1.2%</span>"],
+          ["Unaligned Latent SLERP", "<span class='bad'>12.6%</span>", "<span class='bad'>10.1%</span>", "<span class='bad'>1.2%</span>"],
+          ["Unaligned Latent Shell-LERP", "<span class='bad'>12.3%</span>", "<span class='bad'>12.3%</span>", "<span class='bad'>0.9%</span>"],
+          ["Git Re-Basin + Latent SLERP", "<span class='best'>73.3%</span>", "<span class='best'>88.5%</span>", "<span class='best'>61.7%</span>"],
+          ["Git Re-Basin Weight LERP", "<span class='best'>85.1%</span>", "<span class='best'>91.0%</span>", "<span class='best'>69.6%</span>"]
+        ]
+      }
+    };
+
+    function showTab(key, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      const t = TABLES[key];
+      const ths = t.headers.map(h => `<th>${h}</th>`).join('');
+      const trs = t.rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+      document.getElementById('data-table').innerHTML = `<table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table>`;
+    }
+
+    function copyText(id) {
+      navigator.clipboard.writeText(document.getElementById(id).innerText);
+    }
+
+    showTab('tta', document.querySelector('.tab-btn'));
+  </script>
+</body>
+</html>

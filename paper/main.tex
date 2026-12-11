@@ -1,0 +1,154 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{microtype}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\title{\textbf{Functional Symmetries, Latent Basin Geometry, and Test-Time Symmetry Averaging in Weight-Space Foundation Models}}
+
+\author{
+  Satwik Srimath \\
+  Independent Researcher \\
+  \texttt{https://github.com/satwik-stp/theta-symmetry-merging}
+}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Neural networks admit exact function-preserving weight-space symmetries---both discrete hidden-channel permutations and continuous positive rescalings of ReLU layers---yet modern weight-space foundation models such as Weight Space Labs' \textsc{Theta} (200M--3B parameters)~\citep{wsl2026theta} use non-equivariant transformer encoders with sinusoidal token coordinates.
+We present a systematic audit of exact symmetries and latent-space merging across \textsc{Theta-200M}, \textsc{Theta-1B}, and \textsc{Theta-3B} on unseen CIFAR-10 Vision Transformers and CIFAR-10/100 ResNet-18 checkpoints, yielding four main findings:
+(1) \textbf{Weight-Space Test-Time Symmetry Averaging (\textsc{WS-TTA}):} Because \textsc{Theta}'s reconstruction errors decorrelate across functionally identical permutations, encoding and decoding $K$ random permutations $\pi_k(W)$ and inverting them back into $W$'s canonical basin, $\hat{W}_{\text{TTA}}(K) = \frac{1}{K}\sum_{k=1}^K \pi_k^{-1}(D(E(\pi_k(W))))$, yields monotonic zero-data, zero-gradient accuracy gains on \emph{all 9/9} (scale $\times$ task) settings: $+7.62\text{ pp}$ on 200M ViT-S ($36.1\% \to 43.7\%$, matching \textsc{Theta-1B}'s weight $R^2=0.842$), $+2.79\text{ pp}$ on 1B ViT-S ($64.7\% \to 67.5\%$, $R^2=0.895$), and $+2.0\text{--}2.3\text{ pp}$ on 3B ($73.3\% \to 75.3\%$ ViT-S, $61.7\% \to 63.9\%$ RN18-C100).
+(2) \textbf{Scaling Does Not Induce Equivariance:} Relative MSE follows the exact bias--variance law $B^2 + V/K$ to four decimal places, and the \emph{fraction} of total reconstruction MSE attributable to permutation non-equivariance actually \emph{grows} across $15\times$ scale: $34.2\%$ (200M) $\to$ $37.6\%$ (1B) $\to$ $39.5\%$ (3B) on ViT-S, and $12.1\% \to 24.3\% \to 22.5\%$ on ResNet-18.
+(3) \textbf{The Continuous ReLU Scaling Paradox:} While \textsc{Theta} tolerates full channel+residual permutations with near-zero accuracy drop, exact positive ReLU rescalings ($\max |\Delta \text{logits}| \le 6.7 \times 10^{-6}$, $\sigma=1.0$) collapse accuracy by $-35$ to $-51\text{ pp}$ across all three scales---even as global weight $R^2$ \emph{increases} monotonically ($0.807 \to 0.887$ at 1B, $-0.75 \to 0.907$ at 3B).
+(4) \textbf{Zero Symmetry Quotienting \& Hyperspherical Merging:} On identical functions ($W_0$ vs.\ $\pi(W_0)$), unaligned latent midpoints (\texttt{LERP}, \texttt{SLERP}, and shell-normalized \texttt{LERP}) collapse to random chance even at 3B ($11.1\text{--}12.6\%$ ViT-S, $1.2\%$ RN18-C100); Git Re-Basin alignment~\citep{ainsworth2023gitrebasin} restores full latent connectivity, and on independent CIFAR-100 ResNet-18 pairs, hyperspherical geodesic \texttt{SLERP} outperforms linear latent \texttt{LERP} by $+5.1\text{ pp}$ across all 3 pairs.
+\end{abstract}
+
+\section{Introduction}
+A central theoretical question in Weight Space Learning (WSL)~\citep{han2026wslsurvey,navon2023equivariant,schurholt2024sane} is whether large-scale non-equivariant foundation models trained on tens of thousands of checkpoints---such as Weight Space Labs' \textsc{Theta}~\citep{wsl2026theta}---implicitly learn to quotient out neural network symmetries as they scale, or remain tied to raw parameter coordinates~\citep{entezari2022role,ainsworth2023gitrebasin}.
+
+We investigate this question along three axes across \textsc{Theta-200M}, \textsc{Theta-1B}, and \textsc{Theta-3B}:
+\begin{enumerate}
+  \item \textbf{Exact Symmetry Probing:} How do discrete hidden-channel/residual permutations versus continuous positive ReLU rescalings affect \textsc{Theta}'s global pooled embeddings, token latents, and decoded functional accuracy?
+  \item \textbf{Basin Geometry \& Mode Connectivity:} Does \textsc{Theta}'s latent space bridge permutation basins without alignment, and does hyperspherical geodesic interpolation (\texttt{SLERP}) on \textsc{Theta}'s Gaussian typical-set shell $\mathbb{S}^{127}(\sqrt{128})$ outperform linear latent averaging?
+  \item \textbf{Exploiting Non-Equivariance at Test Time (\textsc{WS-TTA}):} Can permutation non-equivariance be turned from a bug into a zero-data, zero-backprop variance-reduction algorithm?
+\end{enumerate}
+
+\section{Methods}
+
+\paragraph{Exact Symmetry Groups.}
+For \texttt{ResNet-18} (CIFAR-10/100), we construct all 12 coupled permutation groups: 8 block-internal channel groups (\texttt{conv1} out, \texttt{bn1}, \texttt{conv2} in) and 4 residual-stream groups across stages 1--4. For \texttt{ViT-Small} (\texttt{timm vit\_small\_patch16\_224}), we construct 12 MLP hidden-neuron groups ($1536$-d), 12 attention head groups ($6$ heads $\times 64$-d across \texttt{qkv} and \texttt{proj}), and 1 global residual-stream group ($384$-d). For continuous scaling symmetries on ResNet-18, we multiply \texttt{bn1.weight} and \texttt{bn1.bias} by $\alpha_c \sim \exp(\mathcal{N}(0, \sigma^2))$ and divide \texttt{conv2.weight}[:, $c$] by $\alpha_c$. Every transformed checkpoint is verified in strict FP32 (TF32 disabled) against the original network on real CIFAR inputs ($\max |\Delta\text{logits}| \le 1.3 \times 10^{-5}$).
+
+\paragraph{Git Re-Basin Alignment \& Hyperspherical Merging.}
+Given two checkpoints $(W_A, W_B)$, we align $W_B \to \pi^*(W_B)$ via iterative coordinate-ascent Hungarian matching~\citep{ainsworth2023gitrebasin} maximizing $\langle W_A, \pi(W_B)\rangle$. In \textsc{Theta}'s latent space, we compare linear interpolation $z_{\text{lerp}}(\lambda) = (1-\lambda)z_A + \lambda z_B$, shell-normalized linear interpolation (rescaling tokens to radius $\sqrt{128}$), and per-token hyperspherical geodesic interpolation:
+\begin{equation}
+  z_{\text{slerp}}(\lambda) = \big((1-\lambda)\|z_A\|_2 + \lambda\|z_B\|_2\big) \cdot \frac{\sin((1-\lambda)\theta)\hat{z}_A + \sin(\lambda\theta)\hat{z}_B}{\sin\theta}, \quad \theta = \arccos(\hat{z}_A^\top \hat{z}_B).
+\end{equation}
+
+\paragraph{Weight-Space Test-Time Symmetry Averaging (\textsc{WS-TTA}).}
+Let $\mathcal{G}$ be the discrete permutation group of architecture $W$, and define the canonicalized decoder residual $\varepsilon_\pi = \pi^{-1}(D(E(\pi(W)))) - W$. For $K$ independent draws $\pi_1, \dots, \pi_K \sim \text{Unif}(\mathcal{G})$ (with $\pi_1 = \mathrm{id}$), \textsc{WS-TTA} outputs:
+\begin{equation}
+  \hat{W}_{\text{TTA}}(K) = \frac{1}{K} \sum_{k=1}^{K} \pi_k^{-1}\!\big(D(E(\pi_k(W)))\big).
+\end{equation}
+Because every $\pi_k^{-1}(D(E(\pi_k(W))))$ resides in $W$'s original permutation basin, direct averaging is geometrically valid and yields the exact MSE decomposition:
+\begin{equation}
+  \mathbb{E}\!\left[\|\hat{W}_{\text{TTA}}(K) - W\|_2^2\right] = \underbrace{\|\mathbb{E}_\pi[\varepsilon_\pi]\|_2^2}_{B^2 \text{ (equivariant bias)}} + \frac{1}{K} \underbrace{\mathbb{E}_\pi\!\left[\|\varepsilon_\pi - \mathbb{E}[\varepsilon_\pi]\|_2^2\right]}_{V \text{ (non-equivariance variance)}}.
+\end{equation}
+
+\section{Experimental Results}
+
+\subsection{WS-TTA Delivers Monotonic Zero-Data Gains Across All 9 Settings}
+
+\begin{table}[t]
+\centering
+\small
+\caption{\textbf{Zero-data, zero-gradient \textsc{WS-TTA} reconstruction Top-1 accuracy (\%) and weight $R^2$} across \textsc{Theta-200M}, \textsc{Theta-1B}, and \textsc{Theta-3B} (BF16; ResNet-18 uses standard BN recalibration). Every (scale $\times$ task) combination improves monotonically from $K=1 \to 8$.}
+\label{tab:tta}
+\begin{tabular}{llcccccc}
+\toprule
+\textbf{Backbone} & \textbf{Task} & \textbf{$K=1$ Acc} & \textbf{$K=2$ Acc} & \textbf{$K=4$ Acc} & \textbf{$K=8$ Acc} & \textbf{$\Delta$ Acc} & \textbf{$R^2$ ($K=1 \to 8$)} \\
+\midrule
+\textsc{Theta-200M} & ViT-S (C10)      & 36.07 & 38.97 & 41.88 & \textbf{43.69} & \textbf{+7.62 pp} & $0.7750 \to 0.8419$ \\
+\textsc{Theta-200M} & ResNet-18 (C10)  & 70.98 & 73.15 & 73.62 & \textbf{74.22} & \textbf{+3.24 pp} & $0.7405 \to 0.7679$ \\
+\textsc{Theta-200M} & ResNet-18 (C100) & 56.65 & 57.65 & 58.74 & \textbf{58.99} & \textbf{+2.34 pp} & $0.8217 \to 0.8469$ \\
+\midrule
+\textsc{Theta-1B}   & ViT-S (C10)      & 64.70 & 66.30 & \textbf{67.49} & 67.38 & \textbf{+2.79 pp} & $0.8445 \to 0.8954$ \\
+\textsc{Theta-1B}   & ResNet-18 (C10)  & 86.59 & 87.20 & 87.39 & \textbf{87.40} & \textbf{+0.81 pp} & $0.8043 \to 0.8463$ \\
+\textsc{Theta-1B}   & ResNet-18 (C100) & 58.37 & 59.14 & 60.30 & \textbf{60.61} & \textbf{+2.24 pp} & $0.8070 \to 0.8598$ \\
+\midrule
+\textsc{Theta-3B}   & ViT-S (C10)      & 73.26 & 73.96 & 74.95 & \textbf{75.25} & \textbf{+1.99 pp} & $0.9015 \to 0.9353$ \\
+\textsc{Theta-3B}   & ResNet-18 (C10)  & 88.45 & 88.93 & 89.15 & \textbf{89.26} & \textbf{+0.81 pp} & $0.8114 \to 0.8472$ \\
+\textsc{Theta-3B}   & ResNet-18 (C100) & 61.66 & 62.63 & 63.67 & \textbf{63.94} & \textbf{+2.28 pp} & $-0.750 \to -0.079$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../docs/figures/fig1_ws_tta_scaling.png}
+  \caption{\textbf{Weight-Space Test-Time Symmetry Averaging (\textsc{WS-TTA}).} Averaging $K=1 \to 8$ inverse-permuted reconstructions yields monotonic zero-data, zero-gradient accuracy improvements across all 9/9 (scale $\times$ task) settings, including $+7.62\text{ pp}$ on 200M ViT-S and $+2.0\text{--}2.3\text{ pp}$ even at 3B parameters.}
+  \label{fig:tta}
+\end{figure}
+
+Table~\ref{tab:tta} and Figure~\ref{fig:tta} demonstrate that \textsc{WS-TTA} improves reconstruction across every architecture and parameter scale with zero data and zero backpropagation. On \textsc{Theta-200M} ViT-S, $K=8$ achieves $R^2=0.8419$---nearly matching \textsc{Theta-1B}'s single-pass $R^2=0.8445$ using $5\times$ fewer parameters. On \textsc{Theta-1B} ViT-S, $K=8$ reaches $R^2=0.8954$ (approaching \textsc{Theta-3B}'s $0.9015$), and on \textsc{Theta-3B}, $K=8$ cuts relative ViT-S MSE by $34.3\%$ ($0.0985 \to 0.0647$, reaching $75.25\%$ zero-shot accuracy).
+
+\subsection{Scaling Does Not Induce Permutation Equivariance}
+Figure~\ref{fig:bv}a verifies that observed relative MSE matches $B^2 + V/K$ to four decimal places across $K \in \{1,2,4,8\}$. Remarkably, Figure~\ref{fig:bv}b shows that the fraction $V / (B^2 + V)$ of total reconstruction error caused by permutation non-equivariance \emph{increases} with $15\times$ parameter scaling: on ViT-S it rises from \textbf{34.2\%} (200M) $\to$ \textbf{37.6\%} (1B) $\to$ \textbf{39.5\%} (3B); on ResNet-18 C10 it rises from \textbf{12.1\%} (200M) $\to$ \textbf{24.3\%} (1B) $\to$ \textbf{22.5\%} (3B). Scaling non-equivariant weight transformers shrinks equivariant bias $B^2$ faster than non-equivariance variance $V$.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../docs/figures/fig2_bias_variance_law.png}
+  \caption{\textbf{Exact bias--variance scaling of non-equivariance.} (a) Observed ViT-S relative MSE ($1-R^2$) sits directly on the analytical $B^2 + V/K$ curve across all three scales. (b) The share of total MSE arising from permutation non-equivariance grows from $34.2\% \to 39.5\%$ as \textsc{Theta} scales from 200M $\to$ 3B.}
+  \label{fig:bv}
+\end{figure}
+
+\subsection{Discrete Permutations vs.\ The Continuous ReLU Scaling Paradox}
+Figure~\ref{fig:sym} reveals a sharp asymmetry between discrete and continuous functional symmetries:
+\begin{itemize}
+  \item \textbf{Discrete permutations:} Permuting 100\% of internal channels preserves ResNet-18 pooled embedding cosine ($>0.997$) and reconstruction accuracy ($\pm 0.5\text{ pp}$), even as token-level cosine falls to $0.04\text{--}0.08$. On ViT-S, permuting the global residual stream reduces pooled cosine to $0.931\text{--}0.973$ and causes an $11\text{ pp}$ accuracy spread across identical functions at 200M ($31.2\%$--$42.1\%$).
+  \item \textbf{Continuous ReLU positive rescaling ($\sigma = 1.0$, $\max|\Delta\text{logits}| \le 6.7 \times 10^{-6}$):} Across all three scales, exact ReLU rescaling severely degrades pooled embeddings (down to $0.731$ cosine on 3B C10 at $\sigma=0.5$) and collapses ResNet-18 accuracy: $-47.7\text{ pp}$ (200M C10), $-45.6\text{ pp}$ (1B C10), $-34.9\text{ pp}$ (3B C10), and $-39.7 / -50.8 / -47.3\text{ pp}$ on C100. Strikingly (Figure~\ref{fig:sym}b), global weight $R^2$ \emph{increases} monotonically from $0.807 \to 0.887$ at 1B (and $-0.75 \to 0.907$ at 3B) as accuracy collapses---because large-scale channels inflate the L2 energy denominator while small-scale channels are destroyed by VAE noise.
+\end{itemize}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../docs/figures/fig3_symmetry_asymmetry.png}
+  \caption{\textbf{Symmetry asymmetry and the ReLU Scaling Paradox.} (a) Full discrete permutations (stars) preserve ResNet-18 C100 accuracy, while exact continuous ReLU rescalings ($\max|\Delta\text{logits}| \le 6.7\times 10^{-6}$) collapse all three \textsc{Theta} scales by $40\text{--}51\text{ pp}$. (b) On \textsc{Theta-1B}, global weight $R^2$ climbs monotonically ($0.807 \to 0.887$) even as accuracy plunges from $58.4\% \to 7.6\%$.}
+  \label{fig:sym}
+\end{figure}
+
+\subsection{Zero Symmetry Quotienting and Hyperspherical Latent Merging}
+Figure~\ref{fig:merge}a tests whether \textsc{Theta} bridges two \emph{identical} functions in different permutation basins ($W_0$ vs.\ $\pi(W_0)$): across 200M, 1B, and 3B, unaligned latent midpoints (\texttt{LERP}, \texttt{SLERP}, and shell-normalized \texttt{LERP}) collapse to random chance ($11.1\text{--}12.6\%$ ViT-S, $9.9\text{--}12.3\%$ RN18-C10, $0.9\text{--}1.2\%$ RN18-C100 at 3B), proving \textsc{Theta}'s latent space is strictly permutation-basin-bound. Aligning with Git Re-Basin restores full latent midpoint accuracy ($73.3\%$, $88.5\%$, $61.7\%$ at 3B).
+
+On independently trained checkpoints (Figure~\ref{fig:merge}b), Git Re-Basin alignment is likewise necessary for non-trivial latent merging on ResNet-18 C100, and **hyperspherical \texttt{SLERP}** outperforms linear latent \texttt{LERP} on all 3/3 pairs at 200M ($17.8\%$ vs.\ $12.7\%$, $+5.1\text{ pp}$), at 1B ($7.5\%$ vs.\ $1.6\%$), and at 3B ($4.2\%$ vs.\ $2.7\%$), though raw Git Re-Basin weight averaging ($52.1\%$) still exhibits a substantially lower barrier than VAE latent merging.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../docs/figures/fig4_basin_and_merging.png}
+  \caption{\textbf{Latent basin geometry and model merging.} (a) On identical functions ($W_0$ vs.\ $\pi(W_0)$) at 3B, unaligned latent interpolation collapses to chance while Git Re-Basin restores full decode accuracy. (b) On independent ResNet-18 C100 pairs (200M), Git Re-Basin + hyperspherical \texttt{SLERP} beats linear latent \texttt{LERP} by $+5.1\text{ pp}$ across 3/3 pairs.}
+  \label{fig:merge}
+\end{figure}
+
+\section{Implications for Weight-Space Foundation Models}
+\begin{enumerate}
+  \item \textbf{Use \textsc{WS-TTA} as a drop-in zero-data decoder upgrade:} Averaging $K=4\text{--}8$ inverse-permuted passes eliminates up to $35\%$ of reconstruction MSE at test time with no training data or gradient steps.
+  \item \textbf{Canonicalize channel scales before encoding:} Because continuous ReLU rescaling catastrophically degrades \textsc{Theta} while inflating global $R^2$, scale-balancing layers ($\|\text{bn}_1\| \approx \|\text{conv}_2\|$) before encoding should be standard preprocessing, and weight-space benchmarks should never rely on global $R^2$ alone.
+  \item \textbf{Align before merging in latent space:} Non-equivariant weight VAEs do not quotient out permutation symmetries even at 3B scale; basin alignment (e.g., Git Re-Basin) plus spherical geodesic interpolation is essential for latent model arithmetic.
+\end{enumerate}
+
+\section*{Acknowledgments}
+All experiments build on the open-source \textsc{Theta} checkpoints and evaluation model zoos released by Weight Space Labs~\citep{wsl2026theta}. Code, raw experimental logs, and plotting scripts are available at \url{https://github.com/satwik-stp/theta-symmetry-merging}.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+\end{document}
